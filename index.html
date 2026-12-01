@@ -68,19 +68,19 @@
       <button class="icon-btn" id="themeBtn" title="切换深浅色" aria-label="切换主题">◐</button>
     </div>
   </header>
-
   <aside class="sidebar" id="sidebar">
     <div class="nav-title">教程目录</div>
     <nav id="nav"></nav>
   </aside>
   <div class="overlay" id="overlay"></div>
-
   <main>
     <article class="content" id="content"><div class="loading">正在加载教程…</div></article>
   </main>
-
   <script>
-    const tutorials = [{ title:'PowerShell 全栈入门', file:'docs/ps1-tutorial.md' }];
+    const tutorials = [
+      { title:'PowerShell 全栈入门', file:'docs/ps1-tutorial.md' },
+      { title:'Powershell命令行', file:'docs/PowerShell_最详细命令大全_含开发工具.md' }
+    ];
     const nav = document.getElementById('nav');
     const content = document.getElementById('content');
     const sidebar = document.getElementById('sidebar');
@@ -89,7 +89,6 @@
     function escapeHtml(value) {
       return value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     }
-
     function inline(value) {
       return escapeHtml(value)
         .replace(/`([^`]+)`/g,'<code>$1</code>')
@@ -97,7 +96,6 @@
         .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g,'<em>$1</em>');
     }
-
     function renderMarkdown(md) {
       const lines = md.replace(/\r/g,'').split('\n');
       let html = '';
@@ -105,7 +103,6 @@
       while (i < lines.length) {
         const line = lines[i];
         if (!line.trim()) { i++; continue; }
-
         if (line.startsWith('```')) {
           const lang = line.slice(3).trim();
           i++;
@@ -115,18 +112,15 @@
           html += `<pre><code${lang ? ` class="language-${escapeHtml(lang)}"` : ''}>${escapeHtml(code.join('\n'))}</code><div class="code-actions"><button type="button" data-action="select">选择</button><button type="button" data-action="copy">复制</button></div></pre>`;
           continue;
         }
-
         const heading = line.match(/^(#{1,6})\s+(.*)$/);
         if (heading) { const level=heading[1].length; html += `<h${level}>${inline(heading[2])}</h${level}>`; i++; continue; }
         if (/^([-*_]\s*){3,}$/.test(line.trim())) { html += '<hr>'; i++; continue; }
-
         if (line.startsWith('>')) {
           const quote=[];
           while (i < lines.length && lines[i].startsWith('>')) quote.push(lines[i++].replace(/^>\s?/,''));
           html += `<blockquote>${renderMarkdown(quote.join('\n'))}</blockquote>`;
           continue;
         }
-
         if (/^\|(.+)\|$/.test(line)) {
           const rows=[];
           while (i < lines.length && /^\|(.+)\|$/.test(lines[i])) rows.push(lines[i++]);
@@ -138,7 +132,6 @@
             html += '</tbody></table>'; continue;
           }
         }
-
         if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
           const ordered=/^\d+\.\s+/.test(line); const tag=ordered?'ol':'ul'; const items=[];
           while (i < lines.length && (ordered ? /^\d+\.\s+/.test(lines[i]) : /^[-*]\s+/.test(lines[i]))) {
@@ -146,14 +139,12 @@
           }
           html += `<${tag}>`+items.map(v=>`<li>${inline(v)}</li>`).join('')+`</${tag}>`; continue;
         }
-
         const paragraph=[];
         while (i < lines.length && lines[i].trim() && !/^(#{1,6})\s|^```|^>|^[-*_]\s*$|^[-*]\s+|^\d+\.\s+|^\|/.test(lines[i])) paragraph.push(lines[i++]);
         html += `<p>${paragraph.map(inline).join('<br>')}</p>`;
       }
       return html;
     }
-
     async function loadTutorial(index) {
       const item=tutorials[index];
       nav.querySelectorAll('.nav-link').forEach((el,i)=>el.classList.toggle('active',i===index));
@@ -162,33 +153,35 @@
         const response=await fetch(item.file+'?v='+Date.now());
         if (!response.ok) throw new Error('HTTP '+response.status);
         content.innerHTML=renderMarkdown(await response.text());
-
         content.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',async()=>{
           const code=button.closest('pre').querySelector('code');
           if (button.dataset.action==='select') {
             const range=document.createRange(); range.selectNodeContents(code);
             const selection=window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
           } else {
-            await navigator.clipboard.writeText(code.innerText);
-            button.textContent='已复制';
-            setTimeout(()=>button.textContent='复制',1200);
+            try {
+              await navigator.clipboard.writeText(code.innerText);
+              button.textContent='已复制';
+              setTimeout(()=>button.textContent='复制',1200);
+            } catch (error) {
+              button.textContent='请手动复制';
+              setTimeout(()=>button.textContent='复制',1500);
+            }
           }
         }));
-
         history.replaceState(null,'','#'+encodeURIComponent(item.file));
+        content.scrollTop=0;
         window.scrollTo({top:0,behavior:'smooth'});
       } catch (error) {
         content.innerHTML=`<p>教程加载失败：${escapeHtml(error.message)}。请确认 <code>${escapeHtml(item.file)}</code> 已上传。</p>`;
       }
       closeMenu();
     }
-
     tutorials.forEach((item,index)=>{
       const button=document.createElement('button');
       button.className='nav-link'; button.textContent=item.title;
       button.addEventListener('click',()=>loadTutorial(index)); nav.appendChild(button);
     });
-
     const savedTheme=localStorage.getItem('code-tutorial-theme');
     const preferredDark=window.matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.dataset.theme=savedTheme||(preferredDark?'dark':'light');
@@ -196,25 +189,24 @@
       const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
       document.documentElement.dataset.theme=theme; localStorage.setItem('code-tutorial-theme',theme);
     });
-
     document.getElementById('fullscreenBtn').addEventListener('click',()=>{
       content.classList.toggle('fullscreen');
       document.getElementById('fullscreenBtn').textContent=content.classList.contains('fullscreen')?'×':'⛶';
     });
-
     document.getElementById('search').addEventListener('input',event=>{
       const query=event.target.value.trim().toLowerCase();
       content.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,td,th').forEach(el=>{
         el.style.opacity=!query||el.textContent.toLowerCase().includes(query)?'':'.28';
       });
     });
-
     function closeMenu(){ sidebar.classList.remove('open'); overlay.classList.remove('open'); }
     document.getElementById('menuBtn').addEventListener('click',()=>{sidebar.classList.add('open');overlay.classList.add('open');});
     overlay.addEventListener('click',closeMenu);
-
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&content.classList.contains('fullscreen')){content.classList.remove('fullscreen');document.getElementById('fullscreenBtn').textContent='⛶';}});
-
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&content.classList.contains('fullscreen')){
+        content.classList.remove('fullscreen'); document.getElementById('fullscreenBtn').textContent='⛶';
+      }
+    });
     const wantedFile=decodeURIComponent(location.hash.slice(1));
     const wantedIndex=tutorials.findIndex(item=>item.file===wantedFile);
     loadTutorial(wantedIndex>=0?wantedIndex:0);
